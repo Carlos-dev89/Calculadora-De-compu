@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calculadora Profesional</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #101827;
+  color: white;
+  font-family: Arial, sans-serif;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.calculadora {
+  width: 100%;
+  max-width: 390px;
+  background: #1d293b;
+  padding: 22px;
+  border-radius: 22px;
+  box-shadow: 0 15px 40px #0006;
+}
+
+h1 {
+  text-align: center;
+  font-size: 23px;
+}
+
+#pantalla {
+  width: 100%;
+  height: 85px;
+  background: #101827;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 15px;
+  font-size: 30px;
+  text-align: right;
+  margin-bottom: 18px;
+}
+
+.botones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+button {
+  height: 62px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 21px;
+  color: white;
+  background: #34445d;
+  cursor: pointer;
+}
+
+button:hover {
+  filter: brightness(1.2);
+}
+
+.operador {
+  background: #2766bd;
+}
+
+.limpiar {
+  background: #b33d48;
+}
+
+.igual {
+  background: #16865b;
+  grid-column: span 2;
+}
+
+.historial {
+  margin-top: 20px;
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+#historial {
+  max-height: 100px;
+  overflow-y: auto;
+}
+</style>
+</head>
+
+<body>
+
+<div class="calculadora">
+  <h1>Calculadora</h1>
+
+  <input id="pantalla" value="0"
+         aria-label="Pantalla de la calculadora"
+         readonly>
+
+  <div class="botones">
+    <button class="limpiar" onclick="limpiar()">AC</button>
+    <button onclick="borrar()">⌫</button>
+    <button class="operador" onclick="agregar('%')">%</button>
+    <button class="operador" onclick="agregar('/')">÷</button>
+
+    <button onclick="agregar('7')">7</button>
+    <button onclick="agregar('8')">8</button>
+    <button onclick="agregar('9')">9</button>
+    <button class="operador" onclick="agregar('*')">×</button>
+
+    <button onclick="agregar('4')">4</button>
+    <button onclick="agregar('5')">5</button>
+    <button onclick="agregar('6')">6</button>
+    <button class="operador" onclick="agregar('-')">−</button>
+
+    <button onclick="agregar('1')">1</button>
+    <button onclick="agregar('2')">2</button>
+    <button onclick="agregar('3')">3</button>
+    <button class="operador" onclick="agregar('+')">+</button>
+
+    <button onclick="agregar('(')">(</button>
+    <button onclick="agregar('0')">0</button>
+    <button onclick="agregar('.')">.</button>
+    <button onclick="agregar(')')">)</button>
+
+    <button class="igual" onclick="calcular()">=</button>
+  </div>
+
+  <div class="historial">
+    <h3>Historial de operaciones</h3>
+    <div id="historial">Todavía no hay operaciones.</div>
+  </div>
+</div>
+
+<script>
+const pantalla = document.getElementById("pantalla");
+const historial = document.getElementById("historial");
+
+let expresion = "";
+let operaciones = [];
+
+function actualizar() {
+  pantalla.value = expresion || "0";
+}
+
+function agregar(valor) {
+  if (pantalla.value === "Error") expresion = "";
+
+  expresion += valor;
+  actualizar();
+}
+
+function limpiar() {
+  expresion = "";
+  actualizar();
+}
+
+function borrar() {
+  expresion = expresion.slice(0, -1);
+  actualizar();
+}
+
+// Analizador matemático: no utiliza eval().
+function calcularExpresion(texto) {
+  const tokens = texto.match(
+    /(?:\d+(?:\.\d*)?|\.\d+)|[()+\-*/%]/g
+  );
+
+  if (!tokens || tokens.join("") !== texto) {
+    throw new Error("Operación no válida");
+  }
+
+  let posicion = 0;
+
+  function expresionSuma() {
+    let resultado = expresionProducto();
+
+    while (tokens[posicion] === "+" ||
+           tokens[posicion] === "-") {
+      const op = tokens[posicion++];
+      const siguiente = expresionProducto();
+      resultado = op === "+"
+        ? resultado + siguiente
+        : resultado - siguiente;
+    }
+
+    return resultado;
+  }
+
+  function expresionProducto() {
+    let resultado = expresionUnaria();
+
+    while (["*", "/", "%"].includes(tokens[posicion])) {
+      const op = tokens[posicion++];
+      const siguiente = expresionUnaria();
+
+      if (op === "*") resultado *= siguiente;
+
+      if (op === "/") {
+        if (siguiente === 0) throw new Error("No se puede dividir entre cero");
+        resultado /= siguiente;
+      }
+
+      if (op === "%") {
+        resultado %= siguiente;
+      }
+    }
+
+    return resultado;
+  }
+
+  function expresionUnaria() {
+    if (tokens[posicion] === "+") {
+      posicion++;
+      return expresionUnaria();
+    }
+
+    if (tokens[posicion] === "-") {
+      posicion++;
+      return -expresionUnaria();
+    }
+
+    return expresionPrimaria();
+  }
+
+  function expresionPrimaria() {
+    const token = tokens[posicion++];
+
+    if (token === "(") {
+      const resultado = expresionSuma();
+
+      if (tokens[posicion++] !== ")") {
+        throw new Error("Falta cerrar un paréntesis");
+      }
+
+      return resultado;
+    }
+
+    if (/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(token || "")) {
+      return Number(token);
+    }
+
+    throw new Error("Operación no válida");
+  }
+
+  const resultado = expresionSuma();
+
+  if (posicion !== tokens.length ||
+      !Number.isFinite(resultado)) {
+    throw new Error("Operación no válida");
+  }
+
+  return resultado;
+}
+
+function calcular() {
+  if (!expresion) return;
+
+  try {
+    const original = expresion;
+    const resultado = calcularExpresion(original);
+
+    const redondeado = Number(resultado.toPrecision(12));
+
+    operaciones.unshift(original + " = " + redondeado);
+
+    historial.innerHTML = "";
+    operaciones.forEach(item => {
+      const linea = document.createElement("p");
+      linea.textContent = item;
+      historial.appendChild(linea);
+    });
+
+    expresion = String(redondeado);
+    actualizar();
+
+  } catch (error) {
+    pantalla.value = "Error";
+    expresion = "";
+  }
+}
+
+document.addEventListener("keydown", event => {
+  if (/^[0-9.+\-*/()%]$/.test(event.key)) {
+    agregar(event.key);
+  } else if (event.key === "Enter") {
+    calcular();
+  } else if (event.key === "Backspace") {
+    borrar();
+  } else if (event.key === "Escape") {
+    limpiar();
+  }
+});
+</script>
+
+</body>
+</html>
